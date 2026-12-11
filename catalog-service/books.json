@@ -27,5 +27,26 @@
     "topic": "undergraduate school",
     "price": 60.0,
     "stock": 5
+  },
+  {
+    "id": 5,
+    "title": "How to finish Project 3 on time",
+    "topic": "distributed systems",
+    "price": 55.0,
+    "stock": 15
+  },
+  {
+    "id": 6,
+    "title": "Why theory classes are so hard.",
+    "topic": "undergraduate school",
+    "price": 35.0,
+    "stock": 10
+  },
+  {
+    "id": 7,
+    "title": "Spring in the Pioneer Valley",
+    "topic": "undergraduate school",
+    "price": 30.0,
+    "stock": 20
   }
 ]

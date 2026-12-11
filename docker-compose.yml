@@ -1,34 +1,84 @@
+
 services:
-  catalog:
+
+  catalog-1:
     build: ./catalog-service
     ports:
       - "5001:5001"
     volumes:
-      - ./catalog-service:/app
+      - catalog_1_data:/data
     environment:
-      - PYTHONUNBUFFERED=1
+      PYTHONUNBUFFERED: "1"
+      REPLICA_ID: catalog-1
+      REPLICA_ROLE: primary
+      BOOKS_DB: /data/books.db
+      PEER_URL: http://catalog-2:5001
+      FRONTEND_URL: http://frontend:5000
 
-  order:
-    build: ./order-service
+  catalog-2:
+    build: ./catalog-service
+    ports:
+      - "5003:5001"
     volumes:
-      - ./order-service:/app
+      - catalog_2_data:/data
+    environment:
+      PYTHONUNBUFFERED: "1"
+      REPLICA_ID: catalog-2
+      REPLICA_ROLE: secondary
+      BOOKS_DB: /data/books.db
+      PRIMARY_URL: http://catalog-1:5001
+
+  order-1:
+    build: ./order-service
     ports:
       - "5002:5002"
+    volumes:
+      - order_1_data:/data
     environment:
-      - CATALOG_SERVICE_URL=http://catalog:5001
-      - PYTHONUNBUFFERED=1
+      PYTHONUNBUFFERED: "1"
+      REPLICA_ID: order-1
+      REPLICA_ROLE: primary
+      ORDERS_DB: /data/orders.db
+      CATALOG_SERVICE_URL: http://catalog-1:5001
+      PEER_URL: http://order-2:5002
     depends_on:
-      - catalog
+      - catalog-1
+      - catalog-2
+
+  order-2:
+    build: ./order-service
+    ports:
+      - "5004:5002"
+    volumes:
+      - order_2_data:/data
+    environment:
+      PYTHONUNBUFFERED: "1"
+      REPLICA_ID: order-2
+      REPLICA_ROLE: secondary
+      ORDERS_DB: /data/orders.db
+      CATALOG_SERVICE_URL: http://catalog-2:5001
+      PRIMARY_URL: http://order-1:5002
+    depends_on:
+      - catalog-1
+      - catalog-2
 
   frontend:
     build: ./frontend-service
     ports:
       - "5000:5000"
     environment:
-      - CATALOG_SERVICE_URL=http://catalog:5001
-      - ORDER_SERVICE_URL=http://order:5002
-      - PYTHONUNBUFFERED=1
+      PYTHONUNBUFFERED: "1"
+      CATALOG_SERVICE_URLS: http://catalog-1:5001,http://catalog-2:5001
+      ORDER_SERVICE_URLS: http://order-1:5002,http://order-2:5002
+      CACHE_ENABLED: "true"
     depends_on:
-      - catalog
-      - order
+      - catalog-1
+      - catalog-2
+      - order-1
+      - order-2
 
+volumes:
+  catalog_1_data:
+  catalog_2_data:
+  order_1_data:
+  order_2_data:

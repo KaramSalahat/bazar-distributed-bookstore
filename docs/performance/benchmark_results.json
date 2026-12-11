@@ -1,0 +1,31 @@
+{
+    "results": [
+        {
+            "cache_mode": "OFF",
+            "query_count": 100,
+            "purchase_count": 20,
+            "average_query_ms": 10.0493,
+            "average_purchase_ms": 180.1856,
+            "average_post_write_query_ms": 11.8372,
+            "average_invalidation_ms": 0.13824,
+            "cache_hits": 0,
+            "cache_misses": 147,
+            "invalidations": 20,
+            "hit_rate_percent": 0.0
+        },
+        {
+            "cache_mode": "ON",
+            "query_count": 100,
+            "purchase_count": 20,
+            "average_query_ms": 2.4138,
+            "average_purchase_ms": 215.3978,
+            "average_post_write_query_ms": 13.4044,
+            "average_invalidation_ms": 0.180875,
+            "cache_hits": 120,
+            "cache_misses": 27,
+            "invalidations": 20,
+            "hit_rate_percent": 81.63
+        }
+    ],
+    "query_latency_reduction_percent": 75.98
+}

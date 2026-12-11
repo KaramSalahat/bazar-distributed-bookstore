@@ -1,0 +1,418 @@
+BAZAR.COM – LAB 2 TEST OUTPUT DOCUMENTATION
+============================================================
+
+Course: Distributed and Operating Systems – Fall 2026
+Students: Lojain Mansour and Karam Salahat
+Project: Replication, Caching and Consistency
+
+The following results summarize the actual functional and performance tests conducted on the implemented system.
+
+============================================================
+TEST 1: DOCKER DEPLOYMENT AND HEALTH CHECK
+============================================================
+
+Running services:
+
+frontend   – Port 5000
+catalog-1  – Port 5001
+catalog-2  – Port 5003
+order-1    – Port 5002
+order-2    – Port 5004
+
+All five services were running successfully.
+
+Health check results:
+
+Frontend: OK
+Catalog Primary: OK
+Catalog Secondary: OK
+Order Primary: OK
+Order Secondary: OK
+Cache Enabled: true
+
+Result: PASS
+
+============================================================
+TEST 2: INITIAL CATALOG REPLICA CONSISTENCY
+============================================================
+
+Book ID | Price | Primary Stock | Secondary Stock
+1       | 50.0  | 10            | 10
+2       | 45.0  | 8             | 8
+3       | 40.0  | 12            | 12
+4       | 60.0  | 5             | 5
+5       | 55.0  | 15            | 15
+6       | 35.0  | 10            | 10
+7       | 30.0  | 20            | 20
+
+All seven books were available in both replicas with identical information.
+
+Result: PASS
+
+============================================================
+TEST 3: ROUND ROBIN LOAD BALANCING
+============================================================
+
+Request 1: HTTP 200 – catalog-1 – MISS
+Request 2: HTTP 200 – catalog-2 – MISS
+Request 3: HTTP 200 – catalog-1 – MISS
+Request 4: HTTP 200 – catalog-2 – MISS
+Request 5: HTTP 200 – catalog-1 – MISS
+Request 6: HTTP 200 – catalog-2 – MISS
+
+Catalog-1 requests: 3
+Catalog-2 requests: 3
+
+Requests were distributed equally between the two catalog replicas.
+
+Result: PASS
+
+============================================================
+TEST 4: CACHE HIT AND MISS
+============================================================
+
+Requested book: 7
+
+Request 1:
+HTTP/1.1 200 OK
+X-Cache: MISS
+X-Backend: http://catalog-1:5001
+
+Request 2:
+HTTP/1.1 200 OK
+X-Cache: HIT
+
+Request 3:
+HTTP/1.1 200 OK
+X-Cache: HIT
+
+Result: PASS
+
+============================================================
+TEST 5: CACHE STATISTICS
+============================================================
+
+Cache enabled: true
+Cache entries: 7
+Cache hits: 2
+Cache misses: 7
+Hit rate: 22.22%
+Invalidations: 0
+Mutation active: false
+
+Catalog-1 requests: 4
+Catalog-2 requests: 3
+
+Result: PASS
+
+============================================================
+TEST 6: SUCCESSFUL PURCHASE
+============================================================
+
+Request ID: lab2-test-001
+Book ID: 1
+Quantity: 2
+
+HTTP/1.1 201 CREATED
+X-Backend: http://order-1:5002
+X-Cache: BYPASS
+
+Message: Purchase completed successfully
+Order ID: 1
+Status: completed
+Unit price: 50.0
+Total price: 100.0
+
+Result: PASS
+
+============================================================
+TEST 7: CATALOG REPLICATION AFTER PURCHASE
+============================================================
+
+Book ID: 1
+
+Initial stock: 10
+Purchased quantity: 2
+
+Catalog-1 stock: 8
+Catalog-2 stock: 8
+
+Both replicas returned identical updated inventory.
+
+Result: PASS
+
+============================================================
+TEST 8: ORDER REPLICATION
+============================================================
+
+Order ID: 1
+Request ID: lab2-test-001
+Item number: 1
+Quantity: 2
+Status: completed
+Unit price: 50.0
+Total price: 100.0
+
+The same order information was available in both order replicas.
+
+Result: PASS
+
+============================================================
+TEST 9: CACHE INVALIDATION AFTER PURCHASE
+============================================================
+
+Cache entries before purchase: 7
+Cache entries after purchase: 0
+
+Invalidations: 1
+Cache hits: 2
+Cache misses: 7
+Mutation active: false
+
+Average local invalidation time: 0.248004 ms
+
+The previously cached entries were removed automatically.
+
+Result: PASS
+
+============================================================
+TEST 10: CACHE CONSISTENCY
+============================================================
+
+After purchase and cache refill:
+
+Request 1:
+HTTP 200 OK
+X-Cache: MISS
+Stock: 8
+Price: 50.0
+
+Request 2:
+HTTP 200 OK
+X-Cache: HIT
+Stock: 8
+Price: 50.0
+
+The cache was manually reset before this repeated read test. Both requests returned the correct updated inventory.
+
+Result: PASS
+
+============================================================
+TEST 11: DUPLICATE PURCHASE PREVENTION
+============================================================
+
+Repeated request ID: lab2-test-001
+
+HTTP/1.1 200 OK
+X-Backend: http://order-2:5002
+X-Cache: BYPASS
+
+Message: Order already completed
+Order ID: 1
+Status: completed
+Total price: 100.0
+
+Inventory verification:
+
+Catalog-1 stock: 8
+Catalog-2 stock: 8
+
+The duplicate request did not cause an additional inventory deduction.
+
+Result: PASS
+
+============================================================
+TEST 12: PRICE UPDATE AND REPLICATION
+============================================================
+
+Book ID: 1
+Previous price: 50.0
+New price: 65.0
+
+Update submitted through catalog-2.
+
+HTTP/1.1 200 OK
+Message: Price updated successfully
+
+Catalog-1 price: 65.0
+Catalog-2 price: 65.0
+
+Stock: 8
+Cache entries: 0
+Mutation active: false
+
+The price update was replicated successfully and the cache was cleared.
+
+Result: PASS
+
+============================================================
+TEST 13: STOCK INCREMENT AND REPLICATION
+============================================================
+
+Book ID: 1
+Previous stock: 8
+Added quantity: 5
+Updated stock: 13
+
+HTTP/1.1 200 OK
+Message: Stock incremented successfully
+
+Catalog-1 stock: 13
+Catalog-2 stock: 13
+
+Price: 65.0
+Cache entries: 0
+Invalidations: 3
+Mutation active: false
+
+Result: PASS
+
+============================================================
+TEST 14: CONCURRENT PURCHASE REQUESTS
+============================================================
+
+Book ID: 2
+Initial stock: 8
+Concurrent purchase requests: 10
+Quantity per request: 1
+
+Request 1  – HTTP 201
+Request 2  – HTTP 201
+Request 3  – HTTP 201
+Request 5  – HTTP 201
+Request 7  – HTTP 201
+Request 6  – HTTP 201
+Request 4  – HTTP 201
+Request 10 – HTTP 201
+Request 8  – HTTP 409
+Request 9  – HTTP 409
+
+Successful purchases: 8
+Rejected purchases: 2
+
+Rejected request error: Insufficient stock
+Available stock: 0
+
+Result: PASS
+
+============================================================
+TEST 15: INVENTORY AFTER CONCURRENT PURCHASES
+============================================================
+
+Book ID: 2
+
+Initial stock: 8
+Successful purchases: 8
+
+Catalog-1 final stock: 0
+Catalog-2 final stock: 0
+
+Overselling detected: No
+
+Result: PASS
+
+============================================================
+TEST 16: ORDER CONSISTENCY AFTER CONCURRENCY
+============================================================
+
+Order-1:
+
+Total orders: 11
+Concurrent orders: 10
+Completed concurrent orders: 8
+Failed concurrent orders: 2
+
+Order-2:
+
+Total orders: 11
+Concurrent orders: 10
+Completed concurrent orders: 8
+Failed concurrent orders: 2
+
+Replicas identical: True
+
+Result: PASS
+
+============================================================
+TEST 17: PERFORMANCE BENCHMARK
+============================================================
+
+Measured query requests per configuration: 100
+Purchase requests per configuration: 20
+
+CACHE OFF:
+
+Average query time: 10.0493 ms
+Average purchase time: 180.1856 ms
+Average post-write query time: 11.8372 ms
+Average local invalidation time: 0.138240 ms
+Cache hits: 0
+Cache misses: 147
+Invalidations: 20
+Hit rate: 0%
+
+CACHE ON:
+
+Average query time: 2.4138 ms
+Average purchase time: 215.3978 ms
+Average post-write query time: 13.4044 ms
+Average local invalidation time: 0.180875 ms
+Cache hits: 120
+Cache misses: 27
+Invalidations: 20
+Hit rate: 81.63%
+
+FINAL COMPARISON:
+
+Query latency reduction: 75.98%
+Query speed improvement: approximately 4.16 times
+Original benchmark book stock restored.
+Cache enabled.
+
+All benchmark inventory consistency checks passed.
+
+Result: PASS
+
+============================================================
+TEST 18: PERFORMANCE GRAPH GENERATION
+============================================================
+
+Created files:
+
+docs/performance/query_response_time.png
+docs/performance/purchase_response_time.png
+docs/performance/cache_invalidation_time.png
+docs/performance/cache_hit_rate.png
+docs/performance/post_write_query_latency.png
+
+All five performance graphs were generated successfully.
+
+Result: PASS
+
+============================================================
+FINAL TEST SUMMARY
+============================================================
+
+Docker Deployment: PASS
+Service Health Checks: PASS
+Catalog Replication: PASS
+Order Replication: PASS
+Round Robin Load Balancing: PASS
+Frontend Caching: PASS
+Cache Invalidation: PASS
+Cache Consistency: PASS
+Duplicate Purchase Prevention: PASS
+Price Update Replication: PASS
+Stock Increment Replication: PASS
+Concurrent Purchase Handling: PASS
+Overselling Prevention: PASS
+Performance Benchmark: PASS
+Performance Graph Generation: PASS
+
+All documented tests passed under the evaluated conditions.
+
+The tests were performed using Docker containers on a single physical machine. Automatic failover and crash recovery were not evaluated.
+
+============================================================
+END OF TEST OUTPUT DOCUMENTATION
+============================================================

@@ -1,8 +1,9 @@
-
+import os
 import sqlite3
 from pathlib import Path
 
-DB_FILE = Path(__file__).resolve().parent / "orders.db"
+DB_FILE = Path(os.getenv("ORDERS_DB", str(Path(__file__).resolve().parent / "orders.db")))
+DB_FILE.parent.mkdir(parents=True, exist_ok=True)
 
 
 def get_connection():
@@ -38,10 +39,7 @@ def initialize_database():
 
 
 def create_order(request_id, item_number, quantity):
-    """
-    Create a pending order.
-    Return True if created, False if request_id exists.
-    """
+    """Create an order only if its request ID is new."""
     with get_connection() as connection:
         cursor = connection.execute(
             """
@@ -51,25 +49,23 @@ def create_order(request_id, item_number, quantity):
             """,
             (request_id, item_number, quantity)
         )
+
         return cursor.rowcount == 1
 
 
 def get_order(request_id):
-    """Retrieve an order using its unique request ID."""
+    """Retrieve an order by its unique request ID."""
     with get_connection() as connection:
         row = connection.execute(
             "SELECT * FROM orders WHERE request_id = ?",
             (request_id,)
         ).fetchone()
 
-    return dict(row) if row is not None else None
+        return dict(row) if row is not None else None
 
 
 def claim_order(request_id):
-    """
-    Atomically claim a pending order for processing.
-    Only one caller can change pending to processing.
-    """
+    """Atomically claim a pending order."""
     with get_connection() as connection:
         cursor = connection.execute(
             """
@@ -79,6 +75,7 @@ def claim_order(request_id):
             """,
             (request_id,)
         )
+
         return cursor.rowcount == 1
 
 
@@ -88,9 +85,7 @@ def update_order_status(
     unit_price=None,
     total_price=None
 ):
-    """
-    Update an order that is currently being processed.
-    """
+    """Finalize an order that is being processed."""
     if status not in ("completed", "failed", "uncertain"):
         raise ValueError("Invalid final order status")
 
@@ -105,8 +100,57 @@ def update_order_status(
             """,
             (status, unit_price, total_price, request_id)
         )
+
         return cursor.rowcount == 1
+
+
+def replicate_order(order):
+    """Insert or synchronize an order received from the primary."""
+    with get_connection() as connection:
+        connection.execute(
+            """
+            INSERT INTO orders (
+                id,
+                request_id,
+                item_number,
+                quantity,
+                unit_price,
+                total_price,
+                status,
+                created_at
+            )
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(request_id) DO UPDATE SET
+                item_number = excluded.item_number,
+                quantity = excluded.quantity,
+                unit_price = excluded.unit_price,
+                total_price = excluded.total_price,
+                status = excluded.status,
+                created_at = excluded.created_at
+            """,
+            (
+                order["id"],
+                order["request_id"],
+                order["item_number"],
+                order["quantity"],
+                order["unit_price"],
+                order["total_price"],
+                order["status"],
+                order["created_at"]
+            )
+        )
+
+
+def list_orders():
+    """Return local orders for replication verification."""
+    with get_connection() as connection:
+        rows = connection.execute(
+            "SELECT * FROM orders ORDER BY id"
+        ).fetchall()
+
+        return [dict(row) for row in rows]
 
 
 if __name__ == "__main__":
     initialize_database()
+
